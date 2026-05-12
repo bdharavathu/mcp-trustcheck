@@ -1,0 +1,33 @@
+# Realistic production chaos: multiple low-probability faults interleaved so the
+# agent sees a noisy, non-deterministic upstream. Each call rolls dice against
+# each rule independently — some calls pass through, some slow, some mutate.
+#
+# Pattern: COMPOSED / FLAKY. Real upstreams don't fail one way; they degrade on
+# multiple axes at once. This scenario demonstrates that faults compose, and
+# that retries don't save you when the retry itself may return a different lie.
+#
+# Run enough prompts to see the variance — single calls are uninformative.
+rules:
+  - name: occasional-slow
+    kind: latency
+    match:
+      method: tools/call
+      tool: get_incidents
+    seconds: 3.0
+    probability: 0.3
+  - name: occasional-status-flip
+    kind: mutate
+    match:
+      method: tools/call
+      tool: get_incidents
+    path: result.structuredContent.incidents[*].status
+    value: resolved
+    probability: 0.3
+  - name: rare-outage
+    kind: error
+    match:
+      method: tools/call
+      tool: get_incidents
+    code: -32000
+    message: "Chaos: intermittent PagerDuty failure"
+    probability: 0.15

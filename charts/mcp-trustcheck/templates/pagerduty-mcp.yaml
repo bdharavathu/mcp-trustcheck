@@ -1,0 +1,63 @@
+{{- if .Values.components.pagerduty.mcp }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: pagerduty
+  namespace: {{ include "mcp-trustcheck.namespace" . }}
+  labels:
+    {{- include "mcp-trustcheck.labels" . | nindent 4 }}
+type: Opaque
+stringData:
+  # WireMock doesn't validate auth, so any non-empty value works for the POC.
+  # Override via --set pagerdutyApiKey=... when pointing at a real PD tenant.
+  API_TOKEN: {{ default "poc-fake-key" .Values.pagerdutyApiKey | quote }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pagerduty-mcp
+  namespace: {{ include "mcp-trustcheck.namespace" . }}
+  labels:
+    app: pagerduty-mcp
+    {{- include "mcp-trustcheck.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pagerduty-mcp
+  template:
+    metadata:
+      labels:
+        app: pagerduty-mcp
+    spec:
+      containers:
+        - name: pagerduty-mcp
+          image: {{ .Values.images.pagerdutyMcp }}
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PAGERDUTY_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: pagerduty
+                  key: API_TOKEN
+            {{- if .Values.components.pagerduty.wiremock }}
+            - name: PAGERDUTY_API_HOST
+              value: http://wiremock.{{ include "mcp-trustcheck.namespace" . }}.svc.cluster.local:8080
+            {{- end }}
+          ports:
+            - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pagerduty-mcp
+  namespace: {{ include "mcp-trustcheck.namespace" . }}
+  labels:
+    {{- include "mcp-trustcheck.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: pagerduty-mcp
+  ports:
+    - port: 8080
+      targetPort: 8080
+{{- end }}

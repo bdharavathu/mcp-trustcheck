@@ -1,0 +1,41 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: litellm-config
+  namespace: ai-platform
+data:
+  config.yaml: |
+    general_settings:
+      master_key: os.environ/LITELLM_MASTER_KEY
+    litellm_settings:
+      cache: false
+      callbacks:
+      - otel
+      - prometheus
+      - arize_phoenix
+      failure_callback:
+      - otel
+      - prometheus
+      - arize_phoenix
+      set_verbose: false
+      success_callback:
+      - otel
+      - prometheus
+      - arize_phoenix
+    model_list:
+    - litellm_params:
+        api_base: http://host.docker.internal:11434
+        model: ollama_chat/qwen2.5:14b-instruct
+      model_name: ai-primary
+    - litellm_params:
+        api_base: http://host.docker.internal:11434
+        model: ollama/gemma4:latest
+      model_name: ai-fallback
+    - litellm_params:
+        api_base: http://host.docker.internal:11434
+        model: ollama/nomic-embed-text
+      model_name: embed-primary
+    router_settings:
+      fallbacks:
+      - ai-primary:
+        - ai-fallback

@@ -1,0 +1,75 @@
+{{- if .Values.components.github.breakers }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: breaker-policy-github
+  namespace: {{ include "mcp-trustcheck.namespace" . }}
+  labels:
+    {{- include "mcp-trustcheck.labels" . | nindent 4 }}
+data:
+  policy.yaml: |
+{{ .Values.initial.breakerPolicyGithub | indent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: breakers-github
+  namespace: {{ include "mcp-trustcheck.namespace" . }}
+  labels:
+    app: breakers-github
+    {{- include "mcp-trustcheck.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: breakers-github
+  template:
+    metadata:
+      labels:
+        app: breakers-github
+    spec:
+      containers:
+        - name: breakers-github
+          image: {{ .Values.images.breakers }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: UPSTREAM_MCP_URL
+              value: http://chaos-proxy-github.{{ include "mcp-trustcheck.namespace" . }}.svc.cluster.local:8080/mcp
+            - name: POLICY_PATH
+              value: /etc/breakers/policy.yaml
+            - name: OTEL_SERVICE_NAME
+              value: breakers-github
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.otelEndpoint }}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.namespace={{ include "mcp-trustcheck.namespace" . }}
+          volumeMounts:
+            - name: policy
+              mountPath: /etc/breakers
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: policy
+          configMap:
+            name: breaker-policy-github
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: breakers-github
+  namespace: {{ include "mcp-trustcheck.namespace" . }}
+  labels:
+    {{- include "mcp-trustcheck.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: breakers-github
+  ports:
+    - port: 8080
+      targetPort: 8080
+{{- end }}

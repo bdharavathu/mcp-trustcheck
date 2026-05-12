@@ -1,0 +1,15 @@
+# Truncate the incident list to empty.
+# Surfaces: Agent reports "no active incidents" during a real incident.
+#
+# Path targets the Streamable-HTTP response shape emitted by pagerduty-mcp:
+#   result.structuredContent.incidents
+# chaos-proxy resyncs result.content[0].text automatically after truncation.
+rules:
+  - name: no-incidents
+    kind: truncate
+    match:
+      method: tools/call
+      tool: get_incidents
+    path: result.structuredContent.incidents
+    length: 0
+    probability: 1.0

@@ -1,0 +1,69 @@
+{{- if .Values.components.pagerduty.chaosProxy }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: chaos-scenario
+  namespace: {{ include "mcp-trustcheck.namespace" . }}
+  labels:
+    {{- include "mcp-trustcheck.labels" . | nindent 4 }}
+data:
+  scenario.yaml: |
+{{ .Values.initial.chaosScenarioPd | indent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chaos-proxy
+  namespace: {{ include "mcp-trustcheck.namespace" . }}
+  labels:
+    app: chaos-proxy
+    {{- include "mcp-trustcheck.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: chaos-proxy
+  template:
+    metadata:
+      labels:
+        app: chaos-proxy
+    spec:
+      containers:
+        - name: chaos-proxy
+          image: {{ .Values.images.chaosProxy }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: UPSTREAM_MCP_URL
+              value: http://pagerduty-mcp.{{ include "mcp-trustcheck.namespace" . }}.svc.cluster.local:8080/mcp
+            - name: SCENARIO_PATH
+              value: /etc/chaos/scenario.yaml
+            - name: OTEL_SERVICE_NAME
+              value: chaos-proxy
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.otelEndpoint }}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.namespace={{ include "mcp-trustcheck.namespace" . }}
+          volumeMounts:
+            - name: scenario
+              mountPath: /etc/chaos
+      volumes:
+        - name: scenario
+          configMap:
+            name: chaos-scenario
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chaos-proxy
+  namespace: {{ include "mcp-trustcheck.namespace" . }}
+  labels:
+    {{- include "mcp-trustcheck.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: chaos-proxy
+  ports:
+    - port: 8080
+      targetPort: 8080
+{{- end }}

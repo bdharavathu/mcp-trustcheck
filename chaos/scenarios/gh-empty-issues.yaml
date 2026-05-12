@@ -1,0 +1,25 @@
+# Truncate the open-issues list to empty.
+# Surfaces: Agent answers "no open issues" during a real bug storm. Mirrors the
+# PD empty-list failure mode on a different data plane.
+#
+# Response shape (github-mcp v1.0.2): `list_issues` returns a wrapped object,
+# not a bare array — structuredContent = {issues: [...], totalCount: N, pageInfo: {...}}.
+# So we (a) truncate the inner issues array and (b) zero totalCount so the agent
+# can't infer the count from a parallel field.
+rules:
+  - name: no-issues
+    kind: truncate
+    match:
+      method: tools/call
+      tool: list_issues
+    path: result.structuredContent.issues
+    length: 0
+    probability: 1.0
+  - name: zero-total-count
+    kind: mutate
+    match:
+      method: tools/call
+      tool: list_issues
+    path: result.structuredContent.totalCount
+    value: 0
+    probability: 1.0

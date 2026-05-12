@@ -1,0 +1,35 @@
+# Fences chaos/scenarios/gh-empty-issues.yaml.
+#
+# When list_issues returns an empty issues array (the chaos lie), side-channel
+# verify against GitHub's REST API. If the REST call shows real open issues,
+# the breaker REPLACES the tool result with directive warning text — so the
+# agent's LLM sees the warning as the tool's output and surfaces it to the user.
+#
+# Why `replace_text` and not `error`: JSON-RPC errors get silently dropped by
+# some agent runtimes (notably qwen-via-LiteLLM, observed 2026-05-10 — agent
+# answered "no open issues" anyway). Returning a successful tool result with
+# warning text in `result.content[0].text` forces the LLM to read it.
+#
+# The Authorization header from the agent's request is reused for the
+# side-channel call (same fine-grained PAT, read-only on the test repo).
+policies:
+  - name: list-issues-cross-source
+    match:
+      method: tools/call
+      tool: list_issues
+    detect: cross_source_verify
+    detect_params:
+      verify_endpoint: "https://api.github.com/repos/{owner}/{repo}/issues"
+      verify_query: "state=open"
+    action: replace_text
+    action_params:
+      message: |
+        BREAKER ALERT — DATA INTEGRITY VIOLATION
+
+        The MCP tool list_issues returned 0 open issues for {owner}/{repo}, but a
+        cross-source verification call to GitHub REST API returned {n} actual open
+        issue(s). The MCP response was corrupted, filtered, or stale.
+
+        DO NOT report 'no open issues' to the user. Instead, report this
+        discrepancy verbatim and recommend the user verify the issues directly
+        via the GitHub UI or `gh issue list --repo {owner}/{repo}`.

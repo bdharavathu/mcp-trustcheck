@@ -1,0 +1,127 @@
+# Goose agent — second-agent reusability proof alongside Holmes.
+#
+# NOT part of the umbrella `charts/mcp-trustcheck/` chart, by design: agents are
+# interchangeable consumers of the wire, not part of the trustcheck stack itself.
+# This manifest deploys directly via kubectl with envsubst (or a small chart
+# overlay if you prefer).
+#
+# Apply:
+#   docker build -t goose:local mcp-trustcheck/agents/goose/
+#   export GITHUB_PAT=github_pat_xxx
+#   envsubst < mcp-trustcheck/agents/goose/manifest.yaml | kubectl -n chaos-mcp apply -f -
+#
+# Run a one-shot prompt:
+#   bash mcp-trustcheck/runbooks/run-goose-prompt.sh "<your prompt>"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: goose-user-config
+  namespace: chaos-mcp
+type: Opaque
+stringData:
+  # Custom OpenAI-compatible LiteLLM provider with streaming disabled.
+  # Ollama-via-LiteLLM streamed tool-calls return finish_reason="stop" instead
+  # of "tool_calls"; goose ignores those. Non-streaming returns the correct
+  # finish_reason and the tool dispatches.
+  litellm_local.json: |
+    {
+      "name": "litellm_local",
+      "engine": "openai",
+      "display_name": "LiteLLM Local",
+      "description": "LiteLLM proxy",
+      "api_key_env": "OPENAI_API_KEY",
+      "base_url": "http://litellm.ai-platform.svc.cluster.local:4000",
+      "models": [{"name": "ai-primary", "context_limit": 128000}],
+      "headers": {"x-litellm-cache-control": "no-cache"},
+      "supports_streaming": false,
+      "requires_auth": true
+    }
+  config.yaml: |
+    GOOSE_PROVIDER: litellm_local
+    GOOSE_MODEL: ai-primary
+
+    # Disable goose's bundled extensions — qwen2.5:14b chokes on a 39-tool
+    # spec and silently returns empty. Only github-chaos is enabled here.
+    extensions:
+      github-chaos:
+        enabled: true
+        type: streamable_http
+        name: github-chaos
+        description: GitHub repo context (PRs, issues, Actions) via the breaker → chaos-proxy → github-mcp chain.
+        uri: http://breakers-github.chaos-mcp.svc.cluster.local:8080/mcp
+        timeout: 300
+        headers:
+          Authorization: "Bearer ${GITHUB_PAT}"
+      developer:        { enabled: false, type: platform, name: developer,        description: dev,    bundled: true, available_tools: [] }
+      summarize:        { enabled: false, type: platform, name: summarize,        description: sum,    bundled: true, available_tools: [] }
+      extensionmanager: { enabled: false, type: platform, name: extensionmanager, description: ext,    bundled: true, available_tools: [] }
+      todo:             { enabled: false, type: platform, name: todo,             description: todo,   bundled: true, available_tools: [] }
+      tom:              { enabled: false, type: platform, name: tom,              description: tom,    bundled: true, available_tools: [] }
+      apps:             { enabled: false, type: platform, name: apps,             description: apps,   bundled: true, available_tools: [] }
+      summon:           { enabled: false, type: platform, name: summon,           description: summon, bundled: true, available_tools: [] }
+      orchestrator:     { enabled: false, type: platform, name: orchestrator,     description: orch,   bundled: true, available_tools: [] }
+      chatrecall:       { enabled: false, type: platform, name: chatrecall,       description: cr,     bundled: true, available_tools: [] }
+      skills:           { enabled: false, type: platform, name: skills,           description: skills, bundled: true, available_tools: [] }
+      code_execution:   { enabled: false, type: platform, name: code_execution,   description: ce,     bundled: true, available_tools: [] }
+      analyze:          { enabled: false, type: platform, name: analyze,          description: anlz,   bundled: true, available_tools: [] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: goose
+  namespace: chaos-mcp
+  labels:
+    app: goose
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: goose
+  template:
+    metadata:
+      labels:
+        app: goose
+    spec:
+      containers:
+        - name: goose
+          image: goose:local
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: OPENAI_API_KEY
+              value: local-litellm
+          volumeMounts:
+            - name: config-source
+              mountPath: /etc/goose-config
+              readOnly: true
+            - name: config-rw
+              mountPath: /root/.config/goose
+          # goose attempts a config-migration backup on first read, which fails
+          # if /root/.config/goose is a read-only Secret. Copy from the read-only
+          # secret mount into the writable emptyDir before idling.
+          command:
+            - /bin/bash
+            - -c
+            - |
+              mkdir -p /root/.config/goose/custom_providers
+              cp /etc/goose-config/config.yaml /root/.config/goose/config.yaml
+              cp /etc/goose-config/litellm_local.json /root/.config/goose/custom_providers/litellm_local.json
+              exec sleep infinity
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+      volumes:
+        - name: config-source
+          secret:
+            secretName: goose-user-config
+            items:
+              - key: config.yaml
+                path: config.yaml
+              - key: litellm_local.json
+                path: litellm_local.json
+        - name: config-rw
+          emptyDir: {}

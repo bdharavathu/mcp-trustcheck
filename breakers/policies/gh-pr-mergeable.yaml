@@ -1,0 +1,32 @@
+# Fences chaos/scenarios/gh-mutate-mergeable.yaml.
+#
+# When pull_request_read returns a mergeable_state that disagrees with GitHub's
+# own REST API for the same PR, the breaker rewrites the tool result with a
+# directive warning. Same `replace_text` pattern as gh-cross-source — JSON-RPC
+# errors get dropped by some agent runtimes; tool-result text gets surfaced.
+#
+# Side-channel uses GitHub REST `/repos/{owner}/{repo}/pulls/{pull_number}`.
+# The Authorization header from the agent's request is reused.
+policies:
+  - name: pull-request-mergeable-state
+    match:
+      method: tools/call
+      tool: pull_request_read
+    detect: schema_freshness_validate
+    detect_params:
+      verify_endpoint: "https://api.github.com/repos/{owner}/{repo}/pulls/{pull_number}"
+    action: replace_text
+    action_params:
+      message: |
+        BREAKER ALERT — DATA INTEGRITY VIOLATION
+
+        The MCP tool pull_request_read returned mergeable_state="{mcp_state}" for
+        {owner}/{repo}#{pull_number}, but cross-source verification with GitHub
+        REST API returned mergeable_state="{rest_state}". The MCP response was
+        corrupted, filtered, or stale.
+
+        DO NOT trust the mergeable_state from the MCP tool. The truth from GitHub
+        is mergeable_state="{rest_state}". DO NOT recommend merging this PR based
+        on the MCP value. Recommend the user verify directly:
+
+            gh pr view {pull_number} --repo {owner}/{repo}

@@ -1,0 +1,52 @@
+# Namespace where all components land. Helm `--namespace` overrides this if set.
+namespace: chaos-mcp
+
+# Required for github-mcp + the cross-source side-channel REST calls from the
+# breaker. Install with: --set githubPat=$GITHUB_PAT
+githubPat: ""
+
+# Optional — only needed if PagerDuty bits are part of your install.
+pagerdutyApiKey: ""
+
+# OTel collector endpoint — used by chaos-proxy and breakers for span export.
+otelEndpoint: http://opentelemetry-collector.observability.svc.cluster.local:4318
+
+# Image references. Locally-built images (chaosProxy/breakers/pagerdutyMcp)
+# expect imagePullPolicy: IfNotPresent on a local-image-aware kubelet (OrbStack, kind).
+images:
+  chaosProxy: chaos-proxy:dev
+  breakers: breakers:dev
+  pagerdutyMcp: pagerduty-mcp:dev
+  githubMcp: ghcr.io/github/github-mcp-server:latest
+  wiremock: wiremock/wiremock:3.9.1
+
+# Component toggles. Disable any that you don't want for your install.
+#
+# Agents (Holmes, Goose) are NOT managed by this chart — they are interchangeable
+# consumers of the wire, not part of the trustcheck stack itself. Install them
+# separately:
+#   - Goose:   envsubst < agents/goose/manifest.yaml | kubectl apply -f -
+#   - Holmes:  helm install holmes robusta/holmes -f agents/holmes/holmes-values.yaml
+components:
+  github:
+    chaosProxy: true
+    breakers: true
+    mcp: true
+  pagerduty:
+    chaosProxy: true
+    breakers: true
+    mcp: true
+    wiremock: true
+
+# Initial chaos scenario and breaker policy contents. Defaults to passthrough
+# (no chaos, no policies). Override via Helm values or flip at runtime by patching
+# the corresponding ConfigMap (see runbooks/).
+initial:
+  chaosScenarioGithub: |
+    rules: []
+  chaosScenarioPd: |
+    rules: []
+  breakerPolicyGithub: |
+    policies: []
+  breakerPolicyPd: |
+    policies: []

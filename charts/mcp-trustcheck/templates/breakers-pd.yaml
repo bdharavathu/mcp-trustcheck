@@ -1,0 +1,75 @@
+{{- if .Values.components.pagerduty.breakers }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: breaker-policy-pd
+  namespace: {{ include "mcp-trustcheck.namespace" . }}
+  labels:
+    {{- include "mcp-trustcheck.labels" . | nindent 4 }}
+data:
+  policy.yaml: |
+{{ .Values.initial.breakerPolicyPd | indent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: breakers-pd
+  namespace: {{ include "mcp-trustcheck.namespace" . }}
+  labels:
+    app: breakers-pd
+    {{- include "mcp-trustcheck.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: breakers-pd
+  template:
+    metadata:
+      labels:
+        app: breakers-pd
+    spec:
+      containers:
+        - name: breakers-pd
+          image: {{ .Values.images.breakers }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: UPSTREAM_MCP_URL
+              value: http://chaos-proxy.{{ include "mcp-trustcheck.namespace" . }}.svc.cluster.local:8080/mcp
+            - name: POLICY_PATH
+              value: /etc/breakers/policy.yaml
+            - name: OTEL_SERVICE_NAME
+              value: breakers-pd
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.otelEndpoint }}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.namespace={{ include "mcp-trustcheck.namespace" . }}
+          volumeMounts:
+            - name: policy
+              mountPath: /etc/breakers
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: policy
+          configMap:
+            name: breaker-policy-pd
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: breakers-pd
+  namespace: {{ include "mcp-trustcheck.namespace" . }}
+  labels:
+    {{- include "mcp-trustcheck.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: breakers-pd
+  ports:
+    - port: 8080
+      targetPort: 8080
+{{- end }}

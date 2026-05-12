@@ -1,0 +1,1305 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+    argocd.argoproj.io/tracking-id: root:argoproj.io/Application:argocd/litellm
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"argoproj.io/v1alpha1","kind":"Application","metadata":{"annotations":{"argocd.argoproj.io/sync-wave":"2","argocd.argoproj.io/tracking-id":"root:argoproj.io/Application:argocd/litellm"},"name":"litellm","namespace":"argocd"},"spec":{"destination":{"namespace":"ai-platform","server":"https://kubernetes.default.svc"},"project":"default","source":{"chart":"litellm-helm","helm":{"values":"replicaCount: 1\nimage:\n  repository: ghcr.io/berriai/litellm\n  tag: main-stable\n  pullPolicy: IfNotPresent\nmasterkeySecretName: litellm-master\nmasterkeySecretKey: LITELLM_MASTER_KEY\ndb:\n  deployStandalone: false\n  useExisting: true\n  endpoint: postgres.data.svc.cluster.local:5432\n  database: litellm\n  secret:\n    name: litellm-db\n    usernameKey: username\n    passwordKey: password\nredis:\n  enabled: false\npostgresql:\n  enabled: false\nservice:\n  type: ClusterIP\n  port: 4000\nmigrationJob:\n  enabled: true\nenvVars:\n  OTEL_EXPORTER_OTLP_ENDPOINT: http://opentelemetry-collector.observability.svc.cluster.local:4318\n  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf\n  OTEL_SERVICE_NAME: litellm\n  PHOENIX_COLLECTOR_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006\n  PHOENIX_COLLECTOR_HTTP_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006/v1/traces\n  OLLAMA_API_BASE: http://host.docker.internal:11434\nproxy_config:\n  model_list:\n    - model_name: ai-primary\n      litellm_params:\n        model: ollama/llama3.1:8b\n        api_base: http://host.docker.internal:11434\n    - model_name: ai-fallback\n      litellm_params:\n        model: ollama/gemma4:latest\n        api_base: http://host.docker.internal:11434\n    - model_name: embed-primary\n      litellm_params:\n        model: ollama/nomic-embed-text\n        api_base: http://host.docker.internal:11434\n  router_settings:\n    fallbacks:\n      - ai-primary: [\"ai-fallback\"]\n  litellm_settings:\n    set_verbose: false\n    cache: true\n    cache_params:\n      type: redis-semantic\n      redis_url: redis://redis-master.data.svc.cluster.local:6379\n      similarity_threshold: 0.99\n      redis_semantic_cache_embedding_model: ollama/nomic-embed-text\n    callbacks: [\"otel\", \"prometheus\", \"arize_phoenix\"]\n    success_callback: [\"otel\", \"prometheus\", \"arize_phoenix\"]\n    failure_callback: [\"otel\", \"prometheus\", \"arize_phoenix\"]\n  guardrails:\n    - guardrail_name: \"presidio-pii\"\n      litellm_params:\n        guardrail: presidio\n        mode: pre_call\n        presidio_analyzer_api_base: http://presidio-analyzer.security.svc.cluster.local:3000\n        presidio_anonymizer_api_base: http://presidio-anonymizer.security.svc.cluster.local:3000\n        output_parse_pii: true\n        default_on: true\n  general_settings:\n    master_key: os.environ/LITELLM_MASTER_KEY\nresources:\n  requests:\n    cpu: 100m\n    memory: 2Gi\n  limits:\n    memory: 2Gi\n"},"repoURL":"ghcr.io/berriai","targetRevision":"1.82.3"},"syncPolicy":{"automated":{"prune":true,"selfHeal":true},"syncOptions":["CreateNamespace=false"]}}}
+  creationTimestamp: "2026-04-18T18:32:39Z"
+  generation: 202
+  name: litellm
+  namespace: argocd
+  resourceVersion: "76506"
+  uid: b9821a9c-da42-4464-9a19-fc27a069ef6b
+spec:
+  destination:
+    namespace: ai-platform
+    server: https://kubernetes.default.svc
+  project: default
+  source:
+    chart: litellm-helm
+    helm:
+      values: |
+        replicaCount: 1
+        image:
+          repository: ghcr.io/berriai/litellm
+          tag: main-stable
+          pullPolicy: IfNotPresent
+        masterkeySecretName: litellm-master
+        masterkeySecretKey: LITELLM_MASTER_KEY
+        db:
+          deployStandalone: false
+          useExisting: true
+          endpoint: postgres.data.svc.cluster.local:5432
+          database: litellm
+          secret:
+            name: litellm-db
+            usernameKey: username
+            passwordKey: password
+        redis:
+          enabled: false
+        postgresql:
+          enabled: false
+        service:
+          type: ClusterIP
+          port: 4000
+        migrationJob:
+          enabled: true
+        envVars:
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://opentelemetry-collector.observability.svc.cluster.local:4318
+          OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+          OTEL_SERVICE_NAME: litellm
+          PHOENIX_COLLECTOR_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006
+          PHOENIX_COLLECTOR_HTTP_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006/v1/traces
+          OLLAMA_API_BASE: http://host.docker.internal:11434
+        proxy_config:
+          model_list:
+            - model_name: ai-primary
+              litellm_params:
+                model: ollama/llama3.1:8b
+                api_base: http://host.docker.internal:11434
+            - model_name: ai-fallback
+              litellm_params:
+                model: ollama/gemma4:latest
+                api_base: http://host.docker.internal:11434
+            - model_name: embed-primary
+              litellm_params:
+                model: ollama/nomic-embed-text
+                api_base: http://host.docker.internal:11434
+          router_settings:
+            fallbacks:
+              - ai-primary: ["ai-fallback"]
+          litellm_settings:
+            set_verbose: false
+            cache: true
+            cache_params:
+              type: redis-semantic
+              redis_url: redis://redis-master.data.svc.cluster.local:6379
+              similarity_threshold: 0.99
+              redis_semantic_cache_embedding_model: ollama/nomic-embed-text
+            callbacks: ["otel", "prometheus", "arize_phoenix"]
+            success_callback: ["otel", "prometheus", "arize_phoenix"]
+            failure_callback: ["otel", "prometheus", "arize_phoenix"]
+          guardrails:
+            - guardrail_name: "presidio-pii"
+              litellm_params:
+                guardrail: presidio
+                mode: pre_call
+                presidio_analyzer_api_base: http://presidio-analyzer.security.svc.cluster.local:3000
+                presidio_anonymizer_api_base: http://presidio-anonymizer.security.svc.cluster.local:3000
+                output_parse_pii: true
+                default_on: true
+          general_settings:
+            master_key: os.environ/LITELLM_MASTER_KEY
+        resources:
+          requests:
+            cpu: 100m
+            memory: 2Gi
+          limits:
+            memory: 2Gi
+    repoURL: ghcr.io/berriai
+    targetRevision: 1.82.3
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+    - CreateNamespace=false
+status:
+  conditions:
+  - lastTransitionTime: "2026-04-22T18:24:19Z"
+    message: 'Failed to load target state: failed to generate manifest for source
+      1 of 1: rpc error: code = Unavailable desc = connection error: desc = "transport:
+      Error while dialing: dial tcp 192.168.194.254:8081: connect: connection refused"'
+    type: ComparisonError
+  controllerNamespace: argocd
+  health:
+    lastTransitionTime: "2026-04-23T18:07:24Z"
+    status: Healthy
+  history:
+  - deployStartedAt: "2026-04-19T03:49:43Z"
+    deployedAt: "2026-04-19T03:50:16Z"
+    id: 2
+    initiatedBy:
+      automated: true
+    revision: 1.82.3
+    source:
+      chart: litellm-helm
+      helm:
+        values: |
+          replicaCount: 1
+          image:
+            repository: ghcr.io/berriai/litellm
+            tag: main-stable
+            pullPolicy: IfNotPresent
+          masterkeySecretName: litellm-master
+          masterkeySecretKey: LITELLM_MASTER_KEY
+          db:
+            deployStandalone: false
+            useExisting: true
+            endpoint: postgres.data.svc.cluster.local:5432
+            database: litellm
+            secret:
+              name: litellm-db
+              usernameKey: username
+              passwordKey: password
+          redis:
+            enabled: false
+          postgresql:
+            enabled: false
+          service:
+            type: ClusterIP
+            port: 4000
+          migrationJob:
+            enabled: true
+          envVars:
+            OTEL_EXPORTER_OTLP_ENDPOINT: http://opentelemetry-collector.observability.svc.cluster.local:4318
+            OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+            OTEL_SERVICE_NAME: litellm
+          proxy_config:
+            model_list:
+              - model_name: ai-primary
+                litellm_params:
+                  model: ollama/llama3.1:8b
+                  api_base: http://host.docker.internal:11434
+              - model_name: ai-fallback
+                litellm_params:
+                  model: ollama/gemma4:latest
+                  api_base: http://host.docker.internal:11434
+            router_settings:
+              fallbacks:
+                - ai-primary: ["ai-fallback"]
+            litellm_settings:
+              set_verbose: false
+              cache: true
+              cache_params:
+                type: redis
+                host: redis-master.data.svc.cluster.local
+                port: 6379
+              callbacks: ["otel"]
+              success_callback: ["otel"]
+              failure_callback: ["otel"]
+            general_settings:
+              master_key: os.environ/LITELLM_MASTER_KEY
+          resources:
+            requests:
+              cpu: 100m
+              memory: 2Gi
+            limits:
+              memory: 2Gi
+      repoURL: ghcr.io/berriai
+      targetRevision: 1.82.3
+  - deployStartedAt: "2026-04-19T04:22:41Z"
+    deployedAt: "2026-04-19T04:23:14Z"
+    id: 3
+    initiatedBy:
+      username: admin
+    revision: 1.82.3
+    source:
+      chart: litellm-helm
+      helm:
+        values: |
+          replicaCount: 1
+          image:
+            repository: ghcr.io/berriai/litellm
+            tag: main-stable
+            pullPolicy: IfNotPresent
+          masterkeySecretName: litellm-master
+          masterkeySecretKey: LITELLM_MASTER_KEY
+          db:
+            deployStandalone: false
+            useExisting: true
+            endpoint: postgres.data.svc.cluster.local:5432
+            database: litellm
+            secret:
+              name: litellm-db
+              usernameKey: username
+              passwordKey: password
+          redis:
+            enabled: false
+          postgresql:
+            enabled: false
+          service:
+            type: ClusterIP
+            port: 4000
+          migrationJob:
+            enabled: true
+          envVars:
+            OTEL_EXPORTER_OTLP_ENDPOINT: http://opentelemetry-collector.observability.svc.cluster.local:4318
+            OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+            OTEL_SERVICE_NAME: litellm
+          proxy_config:
+            model_list:
+              - model_name: ai-primary
+                litellm_params:
+                  model: ollama/llama3.1:8b
+                  api_base: http://host.docker.internal:11434
+              - model_name: ai-fallback
+                litellm_params:
+                  model: ollama/gemma4:latest
+                  api_base: http://host.docker.internal:11434
+            router_settings:
+              fallbacks:
+                - ai-primary: ["ai-fallback"]
+            litellm_settings:
+              set_verbose: false
+              cache: true
+              cache_params:
+                type: redis
+                host: redis-master.data.svc.cluster.local
+                port: 6379
+              callbacks: ["otel"]
+              success_callback: ["otel"]
+              failure_callback: ["otel"]
+            general_settings:
+              master_key: os.environ/LITELLM_MASTER_KEY
+          resources:
+            requests:
+              cpu: 100m
+              memory: 2Gi
+            limits:
+              memory: 2Gi
+      repoURL: ghcr.io/berriai
+      targetRevision: 1.82.3
+  - deployStartedAt: "2026-04-19T05:41:15Z"
+    deployedAt: "2026-04-19T05:41:49Z"
+    id: 4
+    initiatedBy:
+      automated: true
+    revision: 1.82.3
+    source:
+      chart: litellm-helm
+      helm:
+        values: |
+          replicaCount: 1
+          image:
+            repository: ghcr.io/berriai/litellm
+            tag: main-stable
+            pullPolicy: IfNotPresent
+          masterkeySecretName: litellm-master
+          masterkeySecretKey: LITELLM_MASTER_KEY
+          db:
+            deployStandalone: false
+            useExisting: true
+            endpoint: postgres.data.svc.cluster.local:5432
+            database: litellm
+            secret:
+              name: litellm-db
+              usernameKey: username
+              passwordKey: password
+          redis:
+            enabled: false
+          postgresql:
+            enabled: false
+          service:
+            type: ClusterIP
+            port: 4000
+          migrationJob:
+            enabled: true
+          envVars:
+            OTEL_EXPORTER_OTLP_ENDPOINT: http://opentelemetry-collector.observability.svc.cluster.local:4318
+            OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+            OTEL_SERVICE_NAME: litellm
+          proxy_config:
+            model_list:
+              - model_name: ai-primary
+                litellm_params:
+                  model: ollama/llama3.1:8b
+                  api_base: http://host.docker.internal:11434
+              - model_name: ai-fallback
+                litellm_params:
+                  model: ollama/gemma4:latest
+                  api_base: http://host.docker.internal:11434
+            router_settings:
+              fallbacks:
+                - ai-primary: ["ai-fallback"]
+            litellm_settings:
+              set_verbose: false
+              cache: true
+              cache_params:
+                type: redis
+                host: redis-master.data.svc.cluster.local
+                port: 6379
+              callbacks: ["otel", "prometheus"]
+              success_callback: ["otel", "prometheus"]
+              failure_callback: ["otel", "prometheus"]
+            general_settings:
+              master_key: os.environ/LITELLM_MASTER_KEY
+          resources:
+            requests:
+              cpu: 100m
+              memory: 2Gi
+            limits:
+              memory: 2Gi
+      repoURL: ghcr.io/berriai
+      targetRevision: 1.82.3
+  - deployStartedAt: "2026-04-19T10:10:08Z"
+    deployedAt: "2026-04-19T10:10:41Z"
+    id: 5
+    initiatedBy:
+      automated: true
+    revision: 1.82.3
+    source:
+      chart: litellm-helm
+      helm:
+        values: |
+          replicaCount: 1
+          image:
+            repository: ghcr.io/berriai/litellm
+            tag: main-stable
+            pullPolicy: IfNotPresent
+          masterkeySecretName: litellm-master
+          masterkeySecretKey: LITELLM_MASTER_KEY
+          db:
+            deployStandalone: false
+            useExisting: true
+            endpoint: postgres.data.svc.cluster.local:5432
+            database: litellm
+            secret:
+              name: litellm-db
+              usernameKey: username
+              passwordKey: password
+          redis:
+            enabled: false
+          postgresql:
+            enabled: false
+          service:
+            type: ClusterIP
+            port: 4000
+          migrationJob:
+            enabled: true
+          envVars:
+            OTEL_EXPORTER_OTLP_ENDPOINT: http://opentelemetry-collector.observability.svc.cluster.local:4318
+            OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+            OTEL_SERVICE_NAME: litellm
+            PHOENIX_COLLECTOR_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006
+            PHOENIX_COLLECTOR_HTTP_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006/v1/traces
+          proxy_config:
+            model_list:
+              - model_name: ai-primary
+                litellm_params:
+                  model: ollama/llama3.1:8b
+                  api_base: http://host.docker.internal:11434
+              - model_name: ai-fallback
+                litellm_params:
+                  model: ollama/gemma4:latest
+                  api_base: http://host.docker.internal:11434
+            router_settings:
+              fallbacks:
+                - ai-primary: ["ai-fallback"]
+            litellm_settings:
+              set_verbose: false
+              cache: true
+              cache_params:
+                type: redis
+                host: redis-master.data.svc.cluster.local
+                port: 6379
+              callbacks: ["otel", "prometheus", "arize_phoenix"]
+              success_callback: ["otel", "prometheus", "arize_phoenix"]
+              failure_callback: ["otel", "prometheus", "arize_phoenix"]
+            general_settings:
+              master_key: os.environ/LITELLM_MASTER_KEY
+          resources:
+            requests:
+              cpu: 100m
+              memory: 2Gi
+            limits:
+              memory: 2Gi
+      repoURL: ghcr.io/berriai
+      targetRevision: 1.82.3
+  - deployStartedAt: "2026-04-19T17:11:52Z"
+    deployedAt: "2026-04-19T17:12:26Z"
+    id: 6
+    initiatedBy:
+      automated: true
+    revision: 1.82.3
+    source:
+      chart: litellm-helm
+      helm:
+        values: |
+          replicaCount: 1
+          image:
+            repository: ghcr.io/berriai/litellm
+            tag: main-stable
+            pullPolicy: IfNotPresent
+          masterkeySecretName: litellm-master
+          masterkeySecretKey: LITELLM_MASTER_KEY
+          db:
+            deployStandalone: false
+            useExisting: true
+            endpoint: postgres.data.svc.cluster.local:5432
+            database: litellm
+            secret:
+              name: litellm-db
+              usernameKey: username
+              passwordKey: password
+          redis:
+            enabled: false
+          postgresql:
+            enabled: false
+          service:
+            type: ClusterIP
+            port: 4000
+          migrationJob:
+            enabled: true
+          envVars:
+            OTEL_EXPORTER_OTLP_ENDPOINT: http://opentelemetry-collector.observability.svc.cluster.local:4318
+            OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+            OTEL_SERVICE_NAME: litellm
+            PHOENIX_COLLECTOR_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006
+            PHOENIX_COLLECTOR_HTTP_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006/v1/traces
+          proxy_config:
+            model_list:
+              - model_name: ai-primary
+                litellm_params:
+                  model: ollama/llama3.1:8b
+                  api_base: http://host.docker.internal:11434
+              - model_name: ai-fallback
+                litellm_params:
+                  model: ollama/gemma4:latest
+                  api_base: http://host.docker.internal:11434
+              - model_name: embed-primary
+                litellm_params:
+                  model: ollama/nomic-embed-text
+                  api_base: http://host.docker.internal:11434
+            router_settings:
+              fallbacks:
+                - ai-primary: ["ai-fallback"]
+            litellm_settings:
+              set_verbose: false
+              cache: true
+              cache_params:
+                type: redis-semantic
+                host: redis-master.data.svc.cluster.local
+                port: 6379
+                similarity_threshold: 0.95
+                redis_semantic_cache_embedding_model: embed-primary
+              callbacks: ["otel", "prometheus", "arize_phoenix"]
+              success_callback: ["otel", "prometheus", "arize_phoenix"]
+              failure_callback: ["otel", "prometheus", "arize_phoenix"]
+            guardrails:
+              - guardrail_name: "presidio-pii"
+                litellm_params:
+                  guardrail: presidio
+                  mode: pre_call
+                  presidio_analyzer_api_base: http://presidio-analyzer.security.svc.cluster.local:3000
+                  presidio_anonymizer_api_base: http://presidio-anonymizer.security.svc.cluster.local:3000
+                  default_on: true
+              - guardrail_name: "llmguard-prompt"
+                litellm_params:
+                  guardrail: llmguard
+                  mode: pre_call
+                  api_base: http://llm-guard.security.svc.cluster.local:8000
+                  default_on: true
+              - guardrail_name: "llmguard-output"
+                litellm_params:
+                  guardrail: llmguard
+                  mode: post_call_success_hook
+                  api_base: http://llm-guard.security.svc.cluster.local:8000
+                  default_on: true
+            general_settings:
+              master_key: os.environ/LITELLM_MASTER_KEY
+          resources:
+            requests:
+              cpu: 100m
+              memory: 2Gi
+            limits:
+              memory: 2Gi
+      repoURL: ghcr.io/berriai
+      targetRevision: 1.82.3
+  - deployStartedAt: "2026-04-19T17:17:13Z"
+    deployedAt: "2026-04-19T17:17:43Z"
+    id: 7
+    initiatedBy:
+      automated: true
+    revision: 1.82.3
+    source:
+      chart: litellm-helm
+      helm:
+        values: |
+          replicaCount: 1
+          image:
+            repository: ghcr.io/berriai/litellm
+            tag: main-stable
+            pullPolicy: IfNotPresent
+          masterkeySecretName: litellm-master
+          masterkeySecretKey: LITELLM_MASTER_KEY
+          db:
+            deployStandalone: false
+            useExisting: true
+            endpoint: postgres.data.svc.cluster.local:5432
+            database: litellm
+            secret:
+              name: litellm-db
+              usernameKey: username
+              passwordKey: password
+          redis:
+            enabled: false
+          postgresql:
+            enabled: false
+          service:
+            type: ClusterIP
+            port: 4000
+          migrationJob:
+            enabled: true
+          envVars:
+            OTEL_EXPORTER_OTLP_ENDPOINT: http://opentelemetry-collector.observability.svc.cluster.local:4318
+            OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+            OTEL_SERVICE_NAME: litellm
+            PHOENIX_COLLECTOR_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006
+            PHOENIX_COLLECTOR_HTTP_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006/v1/traces
+          proxy_config:
+            model_list:
+              - model_name: ai-primary
+                litellm_params:
+                  model: ollama/llama3.1:8b
+                  api_base: http://host.docker.internal:11434
+              - model_name: ai-fallback
+                litellm_params:
+                  model: ollama/gemma4:latest
+                  api_base: http://host.docker.internal:11434
+              - model_name: embed-primary
+                litellm_params:
+                  model: ollama/nomic-embed-text
+                  api_base: http://host.docker.internal:11434
+            router_settings:
+              fallbacks:
+                - ai-primary: ["ai-fallback"]
+            litellm_settings:
+              set_verbose: false
+              cache: true
+              cache_params:
+                type: redis-semantic
+                redis_url: redis://redis-master.data.svc.cluster.local:6379
+                similarity_threshold: 0.95
+                redis_semantic_cache_embedding_model: embed-primary
+              callbacks: ["otel", "prometheus", "arize_phoenix"]
+              success_callback: ["otel", "prometheus", "arize_phoenix"]
+              failure_callback: ["otel", "prometheus", "arize_phoenix"]
+            guardrails:
+              - guardrail_name: "presidio-pii"
+                litellm_params:
+                  guardrail: presidio
+                  mode: pre_call
+                  presidio_analyzer_api_base: http://presidio-analyzer.security.svc.cluster.local:3000
+                  presidio_anonymizer_api_base: http://presidio-anonymizer.security.svc.cluster.local:3000
+                  default_on: true
+              - guardrail_name: "llmguard-prompt"
+                litellm_params:
+                  guardrail: llmguard
+                  mode: pre_call
+                  api_base: http://llm-guard.security.svc.cluster.local:8000
+                  default_on: true
+              - guardrail_name: "llmguard-output"
+                litellm_params:
+                  guardrail: llmguard
+                  mode: post_call_success_hook
+                  api_base: http://llm-guard.security.svc.cluster.local:8000
+                  default_on: true
+            general_settings:
+              master_key: os.environ/LITELLM_MASTER_KEY
+          resources:
+            requests:
+              cpu: 100m
+              memory: 2Gi
+            limits:
+              memory: 2Gi
+      repoURL: ghcr.io/berriai
+      targetRevision: 1.82.3
+  - deployStartedAt: "2026-04-19T17:21:35Z"
+    deployedAt: "2026-04-19T17:22:08Z"
+    id: 8
+    initiatedBy:
+      automated: true
+    revision: 1.82.3
+    source:
+      chart: litellm-helm
+      helm:
+        values: |
+          replicaCount: 1
+          image:
+            repository: ghcr.io/berriai/litellm
+            tag: main-stable
+            pullPolicy: IfNotPresent
+          masterkeySecretName: litellm-master
+          masterkeySecretKey: LITELLM_MASTER_KEY
+          db:
+            deployStandalone: false
+            useExisting: true
+            endpoint: postgres.data.svc.cluster.local:5432
+            database: litellm
+            secret:
+              name: litellm-db
+              usernameKey: username
+              passwordKey: password
+          redis:
+            enabled: false
+          postgresql:
+            enabled: false
+          service:
+            type: ClusterIP
+            port: 4000
+          migrationJob:
+            enabled: true
+          envVars:
+            OTEL_EXPORTER_OTLP_ENDPOINT: http://opentelemetry-collector.observability.svc.cluster.local:4318
+            OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+            OTEL_SERVICE_NAME: litellm
+            PHOENIX_COLLECTOR_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006
+            PHOENIX_COLLECTOR_HTTP_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006/v1/traces
+            OLLAMA_API_BASE: http://host.docker.internal:11434
+          proxy_config:
+            model_list:
+              - model_name: ai-primary
+                litellm_params:
+                  model: ollama/llama3.1:8b
+                  api_base: http://host.docker.internal:11434
+              - model_name: ai-fallback
+                litellm_params:
+                  model: ollama/gemma4:latest
+                  api_base: http://host.docker.internal:11434
+              - model_name: embed-primary
+                litellm_params:
+                  model: ollama/nomic-embed-text
+                  api_base: http://host.docker.internal:11434
+            router_settings:
+              fallbacks:
+                - ai-primary: ["ai-fallback"]
+            litellm_settings:
+              set_verbose: false
+              cache: true
+              cache_params:
+                type: redis-semantic
+                redis_url: redis://redis-master.data.svc.cluster.local:6379
+                similarity_threshold: 0.95
+                redis_semantic_cache_embedding_model: ollama/nomic-embed-text
+              callbacks: ["otel", "prometheus", "arize_phoenix"]
+              success_callback: ["otel", "prometheus", "arize_phoenix"]
+              failure_callback: ["otel", "prometheus", "arize_phoenix"]
+            guardrails:
+              - guardrail_name: "presidio-pii"
+                litellm_params:
+                  guardrail: presidio
+                  mode: pre_call
+                  presidio_analyzer_api_base: http://presidio-analyzer.security.svc.cluster.local:3000
+                  presidio_anonymizer_api_base: http://presidio-anonymizer.security.svc.cluster.local:3000
+                  default_on: true
+              - guardrail_name: "llmguard-prompt"
+                litellm_params:
+                  guardrail: llmguard
+                  mode: pre_call
+                  api_base: http://llm-guard.security.svc.cluster.local:8000
+                  default_on: true
+              - guardrail_name: "llmguard-output"
+                litellm_params:
+                  guardrail: llmguard
+                  mode: post_call_success_hook
+                  api_base: http://llm-guard.security.svc.cluster.local:8000
+                  default_on: true
+            general_settings:
+              master_key: os.environ/LITELLM_MASTER_KEY
+          resources:
+            requests:
+              cpu: 100m
+              memory: 2Gi
+            limits:
+              memory: 2Gi
+      repoURL: ghcr.io/berriai
+      targetRevision: 1.82.3
+  - deployStartedAt: "2026-04-19T17:30:43Z"
+    deployedAt: "2026-04-19T17:31:17Z"
+    id: 9
+    initiatedBy:
+      automated: true
+    revision: 1.82.3
+    source:
+      chart: litellm-helm
+      helm:
+        values: |
+          replicaCount: 1
+          image:
+            repository: ghcr.io/berriai/litellm
+            tag: main-stable
+            pullPolicy: IfNotPresent
+          masterkeySecretName: litellm-master
+          masterkeySecretKey: LITELLM_MASTER_KEY
+          db:
+            deployStandalone: false
+            useExisting: true
+            endpoint: postgres.data.svc.cluster.local:5432
+            database: litellm
+            secret:
+              name: litellm-db
+              usernameKey: username
+              passwordKey: password
+          redis:
+            enabled: false
+          postgresql:
+            enabled: false
+          service:
+            type: ClusterIP
+            port: 4000
+          migrationJob:
+            enabled: true
+          envVars:
+            OTEL_EXPORTER_OTLP_ENDPOINT: http://opentelemetry-collector.observability.svc.cluster.local:4318
+            OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+            OTEL_SERVICE_NAME: litellm
+            PHOENIX_COLLECTOR_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006
+            PHOENIX_COLLECTOR_HTTP_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006/v1/traces
+            OLLAMA_API_BASE: http://host.docker.internal:11434
+            LLM_GUARD_API_BASE: http://llm-guard.security.svc.cluster.local:8000
+          proxy_config:
+            model_list:
+              - model_name: ai-primary
+                litellm_params:
+                  model: ollama/llama3.1:8b
+                  api_base: http://host.docker.internal:11434
+              - model_name: ai-fallback
+                litellm_params:
+                  model: ollama/gemma4:latest
+                  api_base: http://host.docker.internal:11434
+              - model_name: embed-primary
+                litellm_params:
+                  model: ollama/nomic-embed-text
+                  api_base: http://host.docker.internal:11434
+            router_settings:
+              fallbacks:
+                - ai-primary: ["ai-fallback"]
+            litellm_settings:
+              set_verbose: false
+              cache: true
+              cache_params:
+                type: redis-semantic
+                redis_url: redis://redis-master.data.svc.cluster.local:6379
+                similarity_threshold: 0.95
+                redis_semantic_cache_embedding_model: ollama/nomic-embed-text
+              callbacks: ["otel", "prometheus", "arize_phoenix", "llmguard_moderations"]
+              success_callback: ["otel", "prometheus", "arize_phoenix"]
+              failure_callback: ["otel", "prometheus", "arize_phoenix"]
+            guardrails:
+              - guardrail_name: "presidio-pii"
+                litellm_params:
+                  guardrail: presidio
+                  mode: pre_call
+                  presidio_analyzer_api_base: http://presidio-analyzer.security.svc.cluster.local:3000
+                  presidio_anonymizer_api_base: http://presidio-anonymizer.security.svc.cluster.local:3000
+                  default_on: true
+            general_settings:
+              master_key: os.environ/LITELLM_MASTER_KEY
+          resources:
+            requests:
+              cpu: 100m
+              memory: 2Gi
+            limits:
+              memory: 2Gi
+      repoURL: ghcr.io/berriai
+      targetRevision: 1.82.3
+  - deployStartedAt: "2026-04-19T17:36:59Z"
+    deployedAt: "2026-04-19T17:37:33Z"
+    id: 10
+    initiatedBy:
+      automated: true
+    revision: 1.82.3
+    source:
+      chart: litellm-helm
+      helm:
+        values: |
+          replicaCount: 1
+          image:
+            repository: ghcr.io/berriai/litellm
+            tag: main-stable
+            pullPolicy: IfNotPresent
+          masterkeySecretName: litellm-master
+          masterkeySecretKey: LITELLM_MASTER_KEY
+          db:
+            deployStandalone: false
+            useExisting: true
+            endpoint: postgres.data.svc.cluster.local:5432
+            database: litellm
+            secret:
+              name: litellm-db
+              usernameKey: username
+              passwordKey: password
+          redis:
+            enabled: false
+          postgresql:
+            enabled: false
+          service:
+            type: ClusterIP
+            port: 4000
+          migrationJob:
+            enabled: true
+          envVars:
+            OTEL_EXPORTER_OTLP_ENDPOINT: http://opentelemetry-collector.observability.svc.cluster.local:4318
+            OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+            OTEL_SERVICE_NAME: litellm
+            PHOENIX_COLLECTOR_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006
+            PHOENIX_COLLECTOR_HTTP_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006/v1/traces
+            OLLAMA_API_BASE: http://host.docker.internal:11434
+          proxy_config:
+            model_list:
+              - model_name: ai-primary
+                litellm_params:
+                  model: ollama/llama3.1:8b
+                  api_base: http://host.docker.internal:11434
+              - model_name: ai-fallback
+                litellm_params:
+                  model: ollama/gemma4:latest
+                  api_base: http://host.docker.internal:11434
+              - model_name: embed-primary
+                litellm_params:
+                  model: ollama/nomic-embed-text
+                  api_base: http://host.docker.internal:11434
+            router_settings:
+              fallbacks:
+                - ai-primary: ["ai-fallback"]
+            litellm_settings:
+              set_verbose: false
+              cache: true
+              cache_params:
+                type: redis-semantic
+                redis_url: redis://redis-master.data.svc.cluster.local:6379
+                similarity_threshold: 0.95
+                redis_semantic_cache_embedding_model: ollama/nomic-embed-text
+              callbacks: ["otel", "prometheus", "arize_phoenix"]
+              success_callback: ["otel", "prometheus", "arize_phoenix"]
+              failure_callback: ["otel", "prometheus", "arize_phoenix"]
+            guardrails:
+              - guardrail_name: "presidio-pii"
+                litellm_params:
+                  guardrail: presidio
+                  mode: pre_call
+                  presidio_analyzer_api_base: http://presidio-analyzer.security.svc.cluster.local:3000
+                  presidio_anonymizer_api_base: http://presidio-anonymizer.security.svc.cluster.local:3000
+                  default_on: true
+            general_settings:
+              master_key: os.environ/LITELLM_MASTER_KEY
+          resources:
+            requests:
+              cpu: 100m
+              memory: 2Gi
+            limits:
+              memory: 2Gi
+      repoURL: ghcr.io/berriai
+      targetRevision: 1.82.3
+  - deployStartedAt: "2026-04-19T17:47:48Z"
+    deployedAt: "2026-04-19T17:48:20Z"
+    id: 11
+    initiatedBy:
+      automated: true
+    revision: 1.82.3
+    source:
+      chart: litellm-helm
+      helm:
+        values: |
+          replicaCount: 1
+          image:
+            repository: ghcr.io/berriai/litellm
+            tag: main-stable
+            pullPolicy: IfNotPresent
+          masterkeySecretName: litellm-master
+          masterkeySecretKey: LITELLM_MASTER_KEY
+          db:
+            deployStandalone: false
+            useExisting: true
+            endpoint: postgres.data.svc.cluster.local:5432
+            database: litellm
+            secret:
+              name: litellm-db
+              usernameKey: username
+              passwordKey: password
+          redis:
+            enabled: false
+          postgresql:
+            enabled: false
+          service:
+            type: ClusterIP
+            port: 4000
+          migrationJob:
+            enabled: true
+          envVars:
+            OTEL_EXPORTER_OTLP_ENDPOINT: http://opentelemetry-collector.observability.svc.cluster.local:4318
+            OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+            OTEL_SERVICE_NAME: litellm
+            PHOENIX_COLLECTOR_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006
+            PHOENIX_COLLECTOR_HTTP_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006/v1/traces
+            OLLAMA_API_BASE: http://host.docker.internal:11434
+          proxy_config:
+            model_list:
+              - model_name: ai-primary
+                litellm_params:
+                  model: ollama/llama3.1:8b
+                  api_base: http://host.docker.internal:11434
+              - model_name: ai-fallback
+                litellm_params:
+                  model: ollama/gemma4:latest
+                  api_base: http://host.docker.internal:11434
+              - model_name: embed-primary
+                litellm_params:
+                  model: ollama/nomic-embed-text
+                  api_base: http://host.docker.internal:11434
+            router_settings:
+              fallbacks:
+                - ai-primary: ["ai-fallback"]
+            litellm_settings:
+              set_verbose: false
+              cache: true
+              cache_params:
+                type: redis-semantic
+                redis_url: redis://redis-master.data.svc.cluster.local:6379
+                similarity_threshold: 0.99
+                redis_semantic_cache_embedding_model: ollama/nomic-embed-text
+              callbacks: ["otel", "prometheus", "arize_phoenix"]
+              success_callback: ["otel", "prometheus", "arize_phoenix"]
+              failure_callback: ["otel", "prometheus", "arize_phoenix"]
+            guardrails:
+              - guardrail_name: "presidio-pii"
+                litellm_params:
+                  guardrail: presidio
+                  mode: pre_call
+                  presidio_analyzer_api_base: http://presidio-analyzer.security.svc.cluster.local:3000
+                  presidio_anonymizer_api_base: http://presidio-anonymizer.security.svc.cluster.local:3000
+                  output_parse_pii: true
+                  default_on: true
+            general_settings:
+              master_key: os.environ/LITELLM_MASTER_KEY
+          resources:
+            requests:
+              cpu: 100m
+              memory: 2Gi
+            limits:
+              memory: 2Gi
+      repoURL: ghcr.io/berriai
+      targetRevision: 1.82.3
+  operationState:
+    finishedAt: "2026-04-19T17:48:20Z"
+    message: successfully synced (all tasks run)
+    operation:
+      initiatedBy:
+        automated: true
+      retry:
+        limit: 5
+      sync:
+        autoHealAttemptsCount: 1
+        prune: true
+        resources:
+        - group: apps
+          kind: Deployment
+          name: litellm
+        - kind: ConfigMap
+          name: litellm-config
+        - group: batch
+          kind: Job
+          name: litellm-migrations
+        revision: 1.82.3
+        source:
+          chart: litellm-helm
+          helm:
+            values: |
+              replicaCount: 1
+              image:
+                repository: ghcr.io/berriai/litellm
+                tag: main-stable
+                pullPolicy: IfNotPresent
+              masterkeySecretName: litellm-master
+              masterkeySecretKey: LITELLM_MASTER_KEY
+              db:
+                deployStandalone: false
+                useExisting: true
+                endpoint: postgres.data.svc.cluster.local:5432
+                database: litellm
+                secret:
+                  name: litellm-db
+                  usernameKey: username
+                  passwordKey: password
+              redis:
+                enabled: false
+              postgresql:
+                enabled: false
+              service:
+                type: ClusterIP
+                port: 4000
+              migrationJob:
+                enabled: true
+              envVars:
+                OTEL_EXPORTER_OTLP_ENDPOINT: http://opentelemetry-collector.observability.svc.cluster.local:4318
+                OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+                OTEL_SERVICE_NAME: litellm
+                PHOENIX_COLLECTOR_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006
+                PHOENIX_COLLECTOR_HTTP_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006/v1/traces
+                OLLAMA_API_BASE: http://host.docker.internal:11434
+              proxy_config:
+                model_list:
+                  - model_name: ai-primary
+                    litellm_params:
+                      model: ollama/llama3.1:8b
+                      api_base: http://host.docker.internal:11434
+                  - model_name: ai-fallback
+                    litellm_params:
+                      model: ollama/gemma4:latest
+                      api_base: http://host.docker.internal:11434
+                  - model_name: embed-primary
+                    litellm_params:
+                      model: ollama/nomic-embed-text
+                      api_base: http://host.docker.internal:11434
+                router_settings:
+                  fallbacks:
+                    - ai-primary: ["ai-fallback"]
+                litellm_settings:
+                  set_verbose: false
+                  cache: true
+                  cache_params:
+                    type: redis-semantic
+                    redis_url: redis://redis-master.data.svc.cluster.local:6379
+                    similarity_threshold: 0.99
+                    redis_semantic_cache_embedding_model: ollama/nomic-embed-text
+                  callbacks: ["otel", "prometheus", "arize_phoenix"]
+                  success_callback: ["otel", "prometheus", "arize_phoenix"]
+                  failure_callback: ["otel", "prometheus", "arize_phoenix"]
+                guardrails:
+                  - guardrail_name: "presidio-pii"
+                    litellm_params:
+                      guardrail: presidio
+                      mode: pre_call
+                      presidio_analyzer_api_base: http://presidio-analyzer.security.svc.cluster.local:3000
+                      presidio_anonymizer_api_base: http://presidio-anonymizer.security.svc.cluster.local:3000
+                      output_parse_pii: true
+                      default_on: true
+                general_settings:
+                  master_key: os.environ/LITELLM_MASTER_KEY
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 2Gi
+                limits:
+                  memory: 2Gi
+          repoURL: ghcr.io/berriai
+          targetRevision: 1.82.3
+        syncOptions:
+        - CreateNamespace=false
+    phase: Succeeded
+    startedAt: "2026-04-19T17:48:20Z"
+    syncResult:
+      resources:
+      - group: ""
+        hookPhase: Running
+        kind: ConfigMap
+        message: configmap/litellm-config unchanged
+        name: litellm-config
+        namespace: ai-platform
+        status: Synced
+        syncPhase: Sync
+        version: v1
+      - group: apps
+        hookPhase: Running
+        images:
+        - ghcr.io/berriai/litellm:main-stable
+        kind: Deployment
+        message: deployment.apps/litellm configured
+        name: litellm
+        namespace: ai-platform
+        status: Synced
+        syncPhase: Sync
+        version: v1
+      revision: 1.82.3
+      source:
+        chart: litellm-helm
+        helm:
+          values: |
+            replicaCount: 1
+            image:
+              repository: ghcr.io/berriai/litellm
+              tag: main-stable
+              pullPolicy: IfNotPresent
+            masterkeySecretName: litellm-master
+            masterkeySecretKey: LITELLM_MASTER_KEY
+            db:
+              deployStandalone: false
+              useExisting: true
+              endpoint: postgres.data.svc.cluster.local:5432
+              database: litellm
+              secret:
+                name: litellm-db
+                usernameKey: username
+                passwordKey: password
+            redis:
+              enabled: false
+            postgresql:
+              enabled: false
+            service:
+              type: ClusterIP
+              port: 4000
+            migrationJob:
+              enabled: true
+            envVars:
+              OTEL_EXPORTER_OTLP_ENDPOINT: http://opentelemetry-collector.observability.svc.cluster.local:4318
+              OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+              OTEL_SERVICE_NAME: litellm
+              PHOENIX_COLLECTOR_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006
+              PHOENIX_COLLECTOR_HTTP_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006/v1/traces
+              OLLAMA_API_BASE: http://host.docker.internal:11434
+            proxy_config:
+              model_list:
+                - model_name: ai-primary
+                  litellm_params:
+                    model: ollama/llama3.1:8b
+                    api_base: http://host.docker.internal:11434
+                - model_name: ai-fallback
+                  litellm_params:
+                    model: ollama/gemma4:latest
+                    api_base: http://host.docker.internal:11434
+                - model_name: embed-primary
+                  litellm_params:
+                    model: ollama/nomic-embed-text
+                    api_base: http://host.docker.internal:11434
+              router_settings:
+                fallbacks:
+                  - ai-primary: ["ai-fallback"]
+              litellm_settings:
+                set_verbose: false
+                cache: true
+                cache_params:
+                  type: redis-semantic
+                  redis_url: redis://redis-master.data.svc.cluster.local:6379
+                  similarity_threshold: 0.99
+                  redis_semantic_cache_embedding_model: ollama/nomic-embed-text
+                callbacks: ["otel", "prometheus", "arize_phoenix"]
+                success_callback: ["otel", "prometheus", "arize_phoenix"]
+                failure_callback: ["otel", "prometheus", "arize_phoenix"]
+              guardrails:
+                - guardrail_name: "presidio-pii"
+                  litellm_params:
+                    guardrail: presidio
+                    mode: pre_call
+                    presidio_analyzer_api_base: http://presidio-analyzer.security.svc.cluster.local:3000
+                    presidio_anonymizer_api_base: http://presidio-anonymizer.security.svc.cluster.local:3000
+                    output_parse_pii: true
+                    default_on: true
+              general_settings:
+                master_key: os.environ/LITELLM_MASTER_KEY
+            resources:
+              requests:
+                cpu: 100m
+                memory: 2Gi
+              limits:
+                memory: 2Gi
+        repoURL: ghcr.io/berriai
+        targetRevision: 1.82.3
+  reconciledAt: "2026-05-08T01:43:59Z"
+  resourceHealthSource: appTree
+  resources:
+  - kind: ConfigMap
+    name: litellm-config
+    namespace: ai-platform
+    requiresPruning: true
+    status: Unknown
+    version: v1
+  - kind: Service
+    name: litellm
+    namespace: ai-platform
+    requiresPruning: true
+    status: Unknown
+    version: v1
+  - group: apps
+    kind: Deployment
+    name: litellm
+    namespace: ai-platform
+    requiresPruning: true
+    status: Unknown
+    version: v1
+  sourceHydrator: {}
+  summary:
+    images:
+    - ghcr.io/berriai/litellm:main-stable
+  sync:
+    comparedTo:
+      destination:
+        namespace: ai-platform
+        server: https://kubernetes.default.svc
+      source:
+        chart: litellm-helm
+        helm:
+          values: |
+            replicaCount: 1
+            image:
+              repository: ghcr.io/berriai/litellm
+              tag: main-stable
+              pullPolicy: IfNotPresent
+            masterkeySecretName: litellm-master
+            masterkeySecretKey: LITELLM_MASTER_KEY
+            db:
+              deployStandalone: false
+              useExisting: true
+              endpoint: postgres.data.svc.cluster.local:5432
+              database: litellm
+              secret:
+                name: litellm-db
+                usernameKey: username
+                passwordKey: password
+            redis:
+              enabled: false
+            postgresql:
+              enabled: false
+            service:
+              type: ClusterIP
+              port: 4000
+            migrationJob:
+              enabled: true
+            envVars:
+              OTEL_EXPORTER_OTLP_ENDPOINT: http://opentelemetry-collector.observability.svc.cluster.local:4318
+              OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+              OTEL_SERVICE_NAME: litellm
+              PHOENIX_COLLECTOR_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006
+              PHOENIX_COLLECTOR_HTTP_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006/v1/traces
+              OLLAMA_API_BASE: http://host.docker.internal:11434
+            proxy_config:
+              model_list:
+                - model_name: ai-primary
+                  litellm_params:
+                    model: ollama/llama3.1:8b
+                    api_base: http://host.docker.internal:11434
+                - model_name: ai-fallback
+                  litellm_params:
+                    model: ollama/gemma4:latest
+                    api_base: http://host.docker.internal:11434
+                - model_name: embed-primary
+                  litellm_params:
+                    model: ollama/nomic-embed-text
+                    api_base: http://host.docker.internal:11434
+              router_settings:
+                fallbacks:
+                  - ai-primary: ["ai-fallback"]
+              litellm_settings:
+                set_verbose: false
+                cache: true
+                cache_params:
+                  type: redis-semantic
+                  redis_url: redis://redis-master.data.svc.cluster.local:6379
+                  similarity_threshold: 0.99
+                  redis_semantic_cache_embedding_model: ollama/nomic-embed-text
+                callbacks: ["otel", "prometheus", "arize_phoenix"]
+                success_callback: ["otel", "prometheus", "arize_phoenix"]
+                failure_callback: ["otel", "prometheus", "arize_phoenix"]
+              guardrails:
+                - guardrail_name: "presidio-pii"
+                  litellm_params:
+                    guardrail: presidio
+                    mode: pre_call
+                    presidio_analyzer_api_base: http://presidio-analyzer.security.svc.cluster.local:3000
+                    presidio_anonymizer_api_base: http://presidio-anonymizer.security.svc.cluster.local:3000
+                    output_parse_pii: true
+                    default_on: true
+              general_settings:
+                master_key: os.environ/LITELLM_MASTER_KEY
+            resources:
+              requests:
+                cpu: 100m
+                memory: 2Gi
+              limits:
+                memory: 2Gi
+        repoURL: ghcr.io/berriai
+        targetRevision: 1.82.3
+    revision: 1.82.3
+    status: Unknown

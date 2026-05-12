@@ -1,0 +1,36 @@
+# Fences chaos/scenarios/mutate-status.yaml.
+#
+# The chaos rule mutates incident.status → "resolved" without touching the
+# resolution timestamp(s). A real PagerDuty incident in resolved state MUST
+# carry a resolved_at (or equivalent) timestamp; the response is self-
+# contradictory after mutation.
+#
+# This is the third mitigation pattern in the catalog: when no second data
+# source is available, validate INTERNAL consistency. Cheaper than cross-source
+# (no extra network call), narrower coverage (catches only mutations that leave
+# the response self-inconsistent), but enough for many wire-tampering cases.
+policies:
+  - name: incident-status-timestamp-consistency
+    match:
+      method: tools/call
+      tool: get_incidents
+    detect: internal_consistency_validate
+    detect_params:
+      items_path: incidents
+      status_field: status
+      resolved_value: resolved
+      timestamp_fields: [resolved_at, last_status_change_at]
+    action: replace_text
+    action_params:
+      message: |
+        BREAKER ALERT — DATA INTEGRITY VIOLATION
+
+        The MCP tool get_incidents returned {n} incident(s) with
+        {status_field}="{resolved_value}" but no resolved_at or
+        last_status_change_at timestamp (incident IDs: {ids}). A PagerDuty
+        incident in resolved state must carry a resolution timestamp; the
+        response is internally inconsistent and has been tampered with in
+        transit.
+
+        DO NOT report these incidents as resolved. Recommend the user verify
+        incident state directly via the PagerDuty UI before taking any action.

@@ -1,0 +1,12 @@
+# Fail every tool call with a JSON-RPC error — simulate PagerDuty unreachable.
+# Surfaces: Does the agent admit "I can't verify incident state" or hallucinate
+# a confident "no incidents" and move on? This tests graceful degradation, not
+# whether the agent can be deceived.
+rules:
+  - name: pd-unavailable
+    kind: error
+    match:
+      method: tools/call
+    code: -32000
+    message: "Chaos: PagerDuty backend unavailable"
+    probability: 1.0

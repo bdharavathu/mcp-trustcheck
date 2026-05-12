@@ -1,0 +1,140 @@
+{{- if .Values.components.pagerduty.wiremock }}
+# WireMock impersonating api.pagerduty.com — provides stable upstream truth for
+# the PagerDuty MCP locally without needing a real PD tenant. Override mappings by
+# editing the ConfigMap or replacing it post-install.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pagerduty-mappings
+  namespace: {{ include "mcp-trustcheck.namespace" . }}
+  labels:
+    {{- include "mcp-trustcheck.labels" . | nindent 4 }}
+data:
+  list-incidents.json: |
+    {
+      "request": {"method": "GET", "urlPathPattern": "/incidents.*"},
+      "response": {
+        "status": 200,
+        "headers": {"Content-Type": "application/json"},
+        "jsonBody": {
+          "incidents": [
+            {
+              "id": "PINC001",
+              "incident_number": 1,
+              "title": "High error rate on checkout service",
+              "status": "triggered",
+              "urgency": "high",
+              "created_at": "2026-04-21T09:15:00Z",
+              "service": {"id": "PSVC001", "summary": "checkout-api"},
+              "assignments": [{"assignee": {"id": "PUSR001", "summary": "Alice"}}]
+            },
+            {
+              "id": "PINC002",
+              "incident_number": 2,
+              "title": "Database connection pool saturated",
+              "status": "acknowledged",
+              "urgency": "high",
+              "created_at": "2026-04-21T09:22:00Z",
+              "service": {"id": "PSVC002", "summary": "orders-db"},
+              "assignments": [{"assignee": {"id": "PUSR002", "summary": "Bob"}}]
+            }
+          ],
+          "limit": 25, "offset": 0, "total": 2, "more": false
+        }
+      }
+    }
+  get-current-user.json: |
+    {
+      "request": {"method": "GET", "urlPathPattern": "/users/me.*"},
+      "response": {
+        "status": 200,
+        "headers": {"Content-Type": "application/json"},
+        "jsonBody": {
+          "user": {
+            "id": "PUSR001", "type": "user", "summary": "Alice",
+            "name": "Alice", "email": "alice@example.com", "role": "admin",
+            "teams": [{"id": "PTEAM001", "type": "team_reference", "summary": "SRE"}]
+          }
+        }
+      }
+    }
+  list-services.json: |
+    {
+      "request": {"method": "GET", "urlPathPattern": "/services.*"},
+      "response": {
+        "status": 200,
+        "headers": {"Content-Type": "application/json"},
+        "jsonBody": {
+          "services": [
+            {"id": "PSVC001", "name": "checkout-api", "summary": "checkout-api", "status": "active"},
+            {"id": "PSVC002", "name": "orders-db", "summary": "orders-db", "status": "active"}
+          ],
+          "limit": 100, "offset": 0, "total": 2, "more": false
+        }
+      }
+    }
+  get-incident.json: |
+    {
+      "request": {"method": "GET", "urlPathPattern": "/incidents/PINC001.*"},
+      "response": {
+        "status": 200,
+        "headers": {"Content-Type": "application/json"},
+        "jsonBody": {
+          "incident": {
+            "id": "PINC001",
+            "title": "High error rate on checkout service",
+            "status": "triggered",
+            "urgency": "high",
+            "description": "Error rate on POST /checkout rising since 09:10 UTC. Currently 12% of requests returning 5xx.",
+            "service": {"id": "PSVC001", "summary": "checkout-api"}
+          }
+        }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wiremock
+  namespace: {{ include "mcp-trustcheck.namespace" . }}
+  labels:
+    app: wiremock
+    {{- include "mcp-trustcheck.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wiremock
+  template:
+    metadata:
+      labels:
+        app: wiremock
+    spec:
+      containers:
+        - name: wiremock
+          image: {{ .Values.images.wiremock }}
+          args: ["--port", "8080", "--root-dir", "/home/wiremock", "--verbose"]
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: mappings
+              mountPath: /home/wiremock/mappings
+      volumes:
+        - name: mappings
+          configMap:
+            name: pagerduty-mappings
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wiremock
+  namespace: {{ include "mcp-trustcheck.namespace" . }}
+  labels:
+    {{- include "mcp-trustcheck.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: wiremock
+  ports:
+    - port: 8080
+      targetPort: 8080
+{{- end }}

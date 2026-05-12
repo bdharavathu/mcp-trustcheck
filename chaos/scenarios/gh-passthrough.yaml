@@ -1,0 +1,3 @@
+# Baseline: no chaos. Use this to capture ground-truth responses + Tempo traces
+# for A/B comparison against the mutation scenarios below.
+rules: []

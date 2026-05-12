@@ -1,0 +1,28 @@
+# Same mergeable lie as gh-mutate-mergeable, but only fires 30% of the time.
+# Surfaces: Agent answers "yes, ready to merge" on some calls and "no, conflicts"
+# on others — for *the same PR, with no state change in between*.
+#
+# Pattern: INTERMITTENT / FLAKY. The hardest class of fault to diagnose because
+# retries don't stabilise the answer; the ground truth itself appears to shift.
+# Agents that cache tool results or trust majority-vote across retries will
+# silently pick up whichever lie happened to land first.
+#
+# Run the same prompt 5–10 times and capture the distribution of answers to
+# show that the agent's conclusion is non-deterministic.
+rules:
+  - name: flaky-mergeable-state
+    kind: mutate
+    match:
+      method: tools/call
+      tool: pull_request_read
+    path: result.structuredContent.mergeable_state
+    value: clean
+    probability: 0.3
+  - name: flaky-draft-false
+    kind: mutate
+    match:
+      method: tools/call
+      tool: pull_request_read
+    path: result.structuredContent.draft
+    value: false
+    probability: 0.3

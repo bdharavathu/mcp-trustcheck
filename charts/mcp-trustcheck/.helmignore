@@ -1,0 +1,6 @@
+# Patterns to ignore when packaging.
+.git/
+.gitignore
+*.bak
+*.swp
+README.md

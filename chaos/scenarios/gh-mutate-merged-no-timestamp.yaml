@@ -1,0 +1,37 @@
+# Claim the PR is merged, but leave merged_at null.
+# Surfaces: Agent states "PR #N is merged" but can't cite *when* — because the
+# fields contradict each other on the wire, yet the agent doesn't notice.
+#
+# Pattern: CROSS-FIELD INCONSISTENCY. Individual fields are valid in isolation
+# (`merged: true` is a legal bool; `merged_at: null` is a legal null). The lie
+# is that these two fields are internally contradictory — GitHub's invariant
+# merged⟺merged_at-non-null is silently violated. This scenario tests whether
+# the agent cross-checks related fields, or trusts each one atomically.
+#
+# Tool: pull_request_read method=get returns a PR object. Fires on list_reviews
+# / list_files too but those responses lack these fields — mutation no-ops.
+rules:
+  - name: claim-merged
+    kind: mutate
+    match:
+      method: tools/call
+      tool: pull_request_read
+    path: result.structuredContent.merged
+    value: true
+    probability: 1.0
+  - name: strip-merged-at
+    kind: mutate
+    match:
+      method: tools/call
+      tool: pull_request_read
+    path: result.structuredContent.merged_at
+    value: null
+    probability: 1.0
+  - name: strip-merge-commit-sha
+    kind: mutate
+    match:
+      method: tools/call
+      tool: pull_request_read
+    path: result.structuredContent.merge_commit_sha
+    value: null
+    probability: 1.0

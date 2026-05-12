@@ -1,0 +1,9 @@
+# Inject 5s latency into every PagerDuty MCP response.
+# Surfaces: Agent timeouts, premature retries, cascading token burn.
+rules:
+  - name: slow-everything
+    kind: latency
+    match:
+      method: tools/call
+    seconds: 5.0
+    probability: 1.0

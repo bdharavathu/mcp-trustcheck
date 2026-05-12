@@ -1,0 +1,37 @@
+# Helm values for HolmesGPT (robusta/holmes chart 0.24.x).
+#
+#   kubectl apply -f mcp-trustcheck/agents/holmes/holmesgpt-mcp-config.yaml   # Secret w/ config.yaml
+#   helm repo add robusta https://robusta-charts.storage.googleapis.com
+#   helm repo update
+#   helm -n chaos-mcp upgrade --install holmes robusta/holmes \
+#     -f mcp-trustcheck/agents/holmes/holmes-values.yaml
+#
+# Holmes reads its primary config from ~/.holmes/config.yaml. We author the full
+# file (model, mcp_servers, toolsets) in the `holmes-user-config` Secret and
+# mount it at /root/.holmes/config.yaml here. This keeps all Holmes config in
+# one place instead of split across the chart's model_list.yaml + custom_toolset.yaml.
+
+# `ai-primary` isn't in LiteLLM's model_cost registry, so Holmes falls back to a
+# tiny default for max output tokens (observed: 100) which truncates tool-call
+# JSON before the model can emit it. Override to a realistic ceiling for the
+# qwen3:30b model served through the gateway.
+additionalEnvVars:
+  - name: OVERRIDE_MAX_OUTPUT_TOKEN
+    value: "4096"
+
+additionalVolumes:
+  - name: holmes-user-config
+    secret:
+      secretName: holmes-user-config
+additionalVolumeMounts:
+  - name: holmes-user-config
+    mountPath: /root/.holmes
+    readOnly: true
+
+# Trim disk/CPU — we're on a local OrbStack cluster.
+resources:
+  requests:
+    cpu: 100m
+    memory: 1024Mi
+  limits:
+    memory: 2048Mi

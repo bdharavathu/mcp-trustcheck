@@ -1,0 +1,3 @@
+# Baseline policy: no detectors active. Use for A/B captures to demonstrate
+# what the agent sees when the breaker is deployed but inert.
+policies: []

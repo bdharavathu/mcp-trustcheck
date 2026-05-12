@@ -1,0 +1,18 @@
+apiVersion: v2
+name: mcp-trustcheck
+description: Wire-level chaos-proxy + circuit-breaker stack for MCP-driven agents.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - mcp
+  - model-context-protocol
+  - chaos-engineering
+  - reliability
+  - llm-agents
+  - circuit-breaker
+home: https://github.com/bdharavathu/mcp-trustcheck
+sources:
+  - https://github.com/bdharavathu/mcp-trustcheck
+maintainers:
+  - name: Bhaskar Dharavathu

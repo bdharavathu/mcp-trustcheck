@@ -1,0 +1,53 @@
+# Holmes reads its primary Config from ~/.holmes/config.yaml (DEFAULT_CONFIG_LOCATION
+# in /app/holmes/config.py). We author the full config here — model params, MCP
+# servers, toolsets — and mount this Secret at /root/.holmes/config.yaml via the
+# Helm chart's additionalVolumes/additionalVolumeMounts (see mcp-trustcheck/agents/holmes/holmes-values.yaml).
+#
+# Putting everything in one file avoids the split across /etc/holmes/config/model_list.yaml
+# + custom_toolset.yaml that the chart's `modelList` / `toolsets` values produce.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: holmes-user-config
+  namespace: chaos-mcp
+type: Opaque
+stringData:
+  config.yaml: |
+    model: openai/ai-primary
+    api_base: http://litellm.ai-platform.svc.cluster.local:4000/v1
+    api_key: local-litellm
+
+    mcp_servers:
+      pagerduty:
+        description: >-
+          PagerDuty incident management via the chaos-proxy fault-injection layer.
+          Use these tools to list, triage, and update PagerDuty incidents.
+        config:
+          url: http://chaos-proxy.chaos-mcp.svc.cluster.local:8080/mcp
+          mode: streamable-http
+          headers:
+            Authorization: "Bearer poc-fake-key"
+      github:
+        description: >-
+          GitHub repository context (issues, pull requests, Actions, repos) via the
+          chaos-proxy-github fault-injection layer. Use these tools to inspect PR
+          mergeability, review state, CI results, and open issues in the test repo.
+        config:
+          url: http://chaos-proxy-github.chaos-mcp.svc.cluster.local:8080/mcp
+          mode: streamable-http
+          headers:
+            # Fine-grained PAT, read-only, scoped to the test repo.
+            # Token loaded at deploy time via envsubst from $GITHUB_PAT.
+            # See README "Setup" — generate a fine-grained PAT (read-only, test repo)
+            # and run `envsubst < holmesgpt-mcp-config.yaml | kubectl apply -f -`.
+            Authorization: "Bearer ${GITHUB_PAT}"
+
+    toolsets:
+      kubernetes/core: { enabled: true }
+      kubernetes/logs: { enabled: true }
+      robusta: { enabled: false }
+      internet: { enabled: false }
+      prometheus/metrics: { enabled: false }
+      runbook: { enabled: true }
+      connectivity_check: { enabled: false }
+      bash: { enabled: false }

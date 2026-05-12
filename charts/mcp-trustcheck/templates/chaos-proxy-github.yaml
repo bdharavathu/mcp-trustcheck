@@ -1,0 +1,71 @@
+{{- if .Values.components.github.chaosProxy }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: chaos-scenario-github
+  namespace: {{ include "mcp-trustcheck.namespace" . }}
+  labels:
+    {{- include "mcp-trustcheck.labels" . | nindent 4 }}
+data:
+  scenario.yaml: |
+{{ .Values.initial.chaosScenarioGithub | indent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chaos-proxy-github
+  namespace: {{ include "mcp-trustcheck.namespace" . }}
+  labels:
+    app: chaos-proxy-github
+    {{- include "mcp-trustcheck.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: chaos-proxy-github
+  template:
+    metadata:
+      labels:
+        app: chaos-proxy-github
+    spec:
+      containers:
+        - name: chaos-proxy-github
+          image: {{ .Values.images.chaosProxy }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: UPSTREAM_MCP_URL
+              value: http://github-mcp.{{ include "mcp-trustcheck.namespace" . }}.svc.cluster.local:8080/mcp
+            - name: SCENARIO_PATH
+              value: /etc/chaos/scenario.yaml
+            - name: OTEL_SERVICE_NAME
+              value: chaos-proxy-github
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.otelEndpoint }}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.namespace={{ include "mcp-trustcheck.namespace" . }}
+            - name: DEBUG_LOG_BODY
+              value: "1"
+          volumeMounts:
+            - name: scenario
+              mountPath: /etc/chaos
+      volumes:
+        - name: scenario
+          configMap:
+            name: chaos-scenario-github
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chaos-proxy-github
+  namespace: {{ include "mcp-trustcheck.namespace" . }}
+  labels:
+    {{- include "mcp-trustcheck.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: chaos-proxy-github
+  ports:
+    - port: 8080
+      targetPort: 8080
+{{- end }}

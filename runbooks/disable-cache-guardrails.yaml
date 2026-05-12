@@ -1,0 +1,70 @@
+spec:
+  source:
+    chart: litellm-helm
+    repoURL: ghcr.io/berriai
+    targetRevision: 1.82.3
+    helm:
+      values: |
+        replicaCount: 1
+        image:
+          repository: ghcr.io/berriai/litellm
+          tag: main-stable
+          pullPolicy: IfNotPresent
+        masterkeySecretName: litellm-master
+        masterkeySecretKey: LITELLM_MASTER_KEY
+        db:
+          deployStandalone: false
+          useExisting: true
+          endpoint: postgres.data.svc.cluster.local:5432
+          database: litellm
+          secret:
+            name: litellm-db
+            usernameKey: username
+            passwordKey: password
+        redis:
+          enabled: false
+        postgresql:
+          enabled: false
+        service:
+          type: ClusterIP
+          port: 4000
+        migrationJob:
+          enabled: true
+        envVars:
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://opentelemetry-collector.observability.svc.cluster.local:4318
+          OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+          OTEL_SERVICE_NAME: litellm
+          PHOENIX_COLLECTOR_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006
+          PHOENIX_COLLECTOR_HTTP_ENDPOINT: http://phoenix.observability.svc.cluster.local:6006/v1/traces
+          OLLAMA_API_BASE: http://host.docker.internal:11434
+        proxy_config:
+          model_list:
+            - model_name: ai-primary
+              litellm_params:
+                model: ollama_chat/qwen2.5:14b-instruct
+                api_base: http://host.docker.internal:11434
+            - model_name: ai-fallback
+              litellm_params:
+                model: ollama/gemma4:latest
+                api_base: http://host.docker.internal:11434
+            - model_name: embed-primary
+              litellm_params:
+                model: ollama/nomic-embed-text
+                api_base: http://host.docker.internal:11434
+          router_settings:
+            fallbacks:
+              - ai-primary: ["ai-fallback"]
+          litellm_settings:
+            set_verbose: false
+            cache: false
+            callbacks: ["otel", "prometheus", "arize_phoenix"]
+            success_callback: ["otel", "prometheus", "arize_phoenix"]
+            failure_callback: ["otel", "prometheus", "arize_phoenix"]
+          general_settings:
+            master_key: os.environ/LITELLM_MASTER_KEY
+        resources:
+          requests:
+            cpu: 100m
+            memory: 2Gi
+          limits:
+            memory: 2Gi
